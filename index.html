@@ -64,13 +64,13 @@
   </div>
 
   <form id="entrar" class="cartao">
-    <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="username" required>
+    <label for="email">Usuário</label>
+    <input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: kgcoliveira" maxlength="120" required>
     <label for="senha">Senha</label>
     <input id="senha" type="password" autocomplete="current-password" required>
     <div class="acoes"><button class="primario" id="botaoEntrar">Entrar</button></div>
     <div class="erro" id="erroEntrar" hidden></div>
-    <p class="dica" style="margin-top:14px">Primeiro acesso: use a senha inicial que o TI passou. Esqueceu a senha? Fale com o administrador do painel.</p>
+    <p class="dica" style="margin-top:14px">O usuário é o seu e-mail da Prefeitura sem o "@santoandre.sp.gov.br". Primeiro acesso: use a senha inicial que o TI passou. Esqueceu a senha? Fale com o administrador do painel.</p>
   </form>
 
   <form id="trocar" class="cartao" hidden>
