@@ -9,7 +9,7 @@ Tela em que o RH do Poupatempo da Saúde (Santo André) vê e responde os pedido
 
 A tela é uma página HTML estática, publicada pelo GitHub Pages. Ela não guarda dados nem senhas. Os pedidos ficam numa planilha Google, e a tela fala com o Apps Script "Pedidos RH" por `fetch`, sem o login do Google do navegador (`credentials: 'omit'`). Com contas Google conectadas no Chrome, o app servido pelo próprio Google dava "Não foi possível abrir o arquivo"; por isso a tela fica aqui.
 
-1. Cada pessoa entra com o próprio e-mail e senha. As contas ficam na aba "Usuários" da planilha, com a senha embaralhada (SHA-256 com sal), nunca em texto. Depois de 5 senhas erradas, aquele e-mail fica bloqueado por 15 minutos. A sessão vale até 6 horas ou até clicar em **Sair**.
+1. Cada pessoa entra com o próprio usuário (o e-mail da Prefeitura sem o "@santoandre.sp.gov.br", ex.: `kgcoliveira`; o e-mail inteiro também serve) e senha. As contas ficam na aba "Usuários" da planilha, com a senha embaralhada (SHA-256 com sal), nunca em texto. Depois de 5 senhas erradas, aquela pessoa fica bloqueada por 15 minutos. A sessão vale até 6 horas ou até clicar em **Sair**.
    - **Primeiro acesso:** a conta nova recebe a senha inicial (propriedade `SENHA_INICIAL` do Apps Script, fora deste repositório). Ela vale 7 dias e só serve para criar a senha própria, com pelo menos 8 caracteres.
 2. A aba **Pendentes** lista os pedidos sem resposta, do mais novo para o mais antigo. A aba **Todos** lista todos os pedidos.
 3. **Aprovar** ou **Negar** (com confirmação) manda o e-mail de resposta ao funcionário na hora. **Em análise** só muda o status, sem e-mail. O nome da conta que respondeu vai para a coluna "Respondido por" da planilha.
