@@ -369,7 +369,7 @@
   function desenharUsuarios(lista) {
     var form = el('form', 'cartao');
     form.appendChild(el('h2', '', 'Cadastrar ou editar'));
-    form.appendChild(el('p', 'dica', 'Conta nova recebe a senha inicial, que vale 7 dias e precisa ser trocada no primeiro acesso. Para editar, clique em "Editar" numa conta abaixo.'));
+    form.appendChild(el('p', 'dica', 'Conta nova recebe a senha inicial, que vale 7 dias e precisa ser trocada no primeiro acesso. Quem tem "Recebe e-mails" marcado recebe o aviso de cada pedido novo. Para editar, clique em "Editar" numa conta abaixo.'));
     var campos = {};
     [['nome', 'Nome', 'text'], ['email', 'E-mail', 'email']].forEach(function (c) {
       var l = el('label', '', c[1]);
@@ -388,6 +388,12 @@
     marca.appendChild(admin);
     marca.appendChild(document.createTextNode('Administrador (pode cadastrar e remover contas)'));
     form.appendChild(marca);
+    var marcaAvisos = el('label', 'marca');
+    var avisos = el('input');
+    avisos.type = 'checkbox';
+    marcaAvisos.appendChild(avisos);
+    marcaAvisos.appendChild(document.createTextNode('Recebe e-mails (aviso de cada pedido novo)'));
+    form.appendChild(marcaAvisos);
     var acoes = el('div', 'acoes');
     var salvar = el('button', 'primario', 'Salvar');
     acoes.appendChild(salvar);
@@ -400,7 +406,7 @@
       ev.preventDefault();
       salvar.disabled = true;
       erro.hidden = true;
-      api({ acao: 'salvarUsuario', dados: { nome: campos.nome.value, email: campos.email.value, admin: admin.checked } })
+      api({ acao: 'salvarUsuario', dados: { nome: campos.nome.value, email: campos.email.value, admin: admin.checked, avisos: avisos.checked } })
         .then(function (r) {
           return atualizar(r.criado ? 'Conta criada para ' + campos.email.value.trim() + '. Passe a senha inicial para a pessoa.'
             : 'Conta de ' + campos.email.value.trim() + ' atualizada.');
@@ -414,6 +420,7 @@
       var c = el('div', 'cartao usuario');
       var h = el('h2', '', u.nome || u.email);
       if (u.admin) h.appendChild(el('span', 'chip admin', 'Administrador'));
+      if (u.avisos) h.appendChild(el('span', 'chip admin', 'Recebe e-mails'));
       h.appendChild(u.trocar ? el('span', 'chip', 'Aguardando primeiro acesso' + (u.validade ? ' (até ' + u.validade + ')' : ''))
         : el('span', 'chip ativo', 'Ativo'));
       c.appendChild(h);
@@ -425,6 +432,7 @@
         campos.email.value = u.email;
         campos.email.readOnly = true;
         admin.checked = u.admin;
+        avisos.checked = u.avisos;
         campos.nome.focus();
         form.scrollIntoView({ behavior: 'smooth' });
       }));
