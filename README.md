@@ -13,7 +13,7 @@ A tela é uma página HTML estática, publicada pelo GitHub Pages. Ela não guar
    - **Primeiro acesso:** a conta nova recebe a senha inicial (propriedade `SENHA_INICIAL` do Apps Script, fora deste repositório). Ela vale 7 dias e só serve para criar a senha própria, com pelo menos 8 caracteres.
 2. A aba **Pendentes** lista os pedidos sem resposta, do mais novo para o mais antigo. A aba **Todos** lista todos os pedidos.
 3. **Aprovar** ou **Negar** (com confirmação) manda o e-mail de resposta ao funcionário na hora. **Em análise** só muda o status, sem e-mail. O nome da conta que respondeu vai para a coluna "Respondido por" da planilha.
-4. Quem é **administrador** vê também a aba **Usuários**: cadastra e edita contas, libera a senha de novo (esqueceu a senha ou a inicial venceu) e remove contas. O administrador não pode tirar o próprio acesso.
+4. Quem é **administrador** vê também a aba **Usuários**: cadastra e edita contas, escolhe quem **recebe e-mails** (o aviso de cada pedido novo), libera a senha de novo (esqueceu a senha ou a inicial venceu) e remove contas. O administrador não pode tirar o próprio acesso.
 
 ## Requisitos
 
