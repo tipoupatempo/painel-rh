@@ -14,7 +14,11 @@
   .topo h1 { margin: 0 0 4px; font-size: 22px; }
   .topo p { margin: 0; color: rgba(255,255,255,.9); }
   .cartao { background: #fff; border: 1px solid #e3eaf2; border-radius: 16px; padding: 20px 22px; margin-top: 18px; box-shadow: 0 8px 20px rgba(14,62,107,.06); }
+  .cartao h2 { margin: 0 0 6px; font-size: 18px; color: #0e3e6b; }
+  .dica { margin: 0 0 4px; color: #5b6b7c; font-size: 14px; }
   label { display: block; font-weight: 600; font-size: 14px; color: #33475b; margin: 12px 0 6px; }
+  label.marca { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  label.marca input { width: auto; }
   input, textarea { width: 100%; padding: 10px 14px; border: 1px solid #d5e1ec; border-radius: 12px; background: #f6f9fc; font: inherit; color: inherit; }
   input:focus, textarea:focus { outline: 0; background: #fff; border-color: #1e8cd2; box-shadow: 0 0 0 3px rgba(30,140,210,.18); }
   textarea { min-height: 70px; resize: vertical; }
@@ -33,9 +37,9 @@
   .quem { color: #5b6b7c; font-size: 14px; }
   .pedido h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 18px; color: #0e3e6b; }
   .chip { font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: #fff4d6; color: #7a5a00; }
-  .chip.Aprovado { background: #e9f7ef; color: #1d6b3f; }
+  .chip.Aprovado, .chip.ativo { background: #e9f7ef; color: #1d6b3f; }
   .chip.Negado { background: #fdecea; color: #a3281b; }
-  .chip.Em { background: #eaf3fb; color: #13609f; }
+  .chip.Em, .chip.admin { background: #eaf3fb; color: #13609f; }
   .dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 18px; margin: 0; }
   .dados div { min-width: 0; }
   .dados dt { font-size: 12px; color: #5b6b7c; }
@@ -44,6 +48,8 @@
   .confirma { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff8e6; border: 1px solid #f3dca2; }
   .respondido { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #f6f9fc; border: 1px solid #e3eaf2; white-space: pre-wrap; }
   .vazio { text-align: center; color: #5b6b7c; }
+  .usuario h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .usuario .email { color: #5b6b7c; overflow-wrap: anywhere; }
   .credito { text-align: center; font-size: 12px; color: #8a97a5; margin-top: 28px; }
   [hidden] { display: none !important; }
 </style>
@@ -57,19 +63,32 @@
     </div>
   </div>
 
-  <form id="entrar" class="cartao" autocomplete="off">
-    <label for="nome">Seu nome (fica registrado em cada resposta)</label>
-    <input id="nome" maxlength="60" required>
-    <label for="senha">Senha do painel</label>
-    <input id="senha" type="password" required>
+  <form id="entrar" class="cartao">
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
     <div class="acoes"><button class="primario" id="botaoEntrar">Entrar</button></div>
     <div class="erro" id="erroEntrar" hidden></div>
+    <p class="dica" style="margin-top:14px">Primeiro acesso: use a senha inicial que o TI passou. Esqueceu a senha? Fale com o administrador do painel.</p>
+  </form>
+
+  <form id="trocar" class="cartao" hidden>
+    <h2>Crie sua senha</h2>
+    <p class="dica">É o seu primeiro acesso (ou a senha foi liberada de novo). Escolha uma senha só sua, com pelo menos 8 caracteres.</p>
+    <label for="nova">Nova senha</label>
+    <input id="nova" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="repetir">Repita a nova senha</label>
+    <input id="repetir" type="password" autocomplete="new-password" minlength="8" required>
+    <div class="acoes"><button class="primario" id="botaoTrocar">Salvar senha</button></div>
+    <div class="erro" id="erroTrocar" hidden></div>
   </form>
 
   <div id="painel" hidden>
     <div class="barra">
       <button class="aba ativa" data-aba="pendentes" type="button">Pendentes</button>
       <button class="aba" data-aba="todos" type="button">Todos</button>
+      <button class="aba" data-aba="usuarios" type="button" hidden>Usuários</button>
       <span class="espaco"></span>
       <span class="quem" id="quem"></span>
       <button class="neutro" id="atualizar" type="button">Atualizar</button>
@@ -83,11 +102,15 @@
 </div>
 
 <script>
-  var senha = '';
-  var nome = '';
-  var pedidos = [];
-  var abaAtual = 'pendentes';
+  // Apps Script "Pedidos RH" (pasta pedidos-rh-apps-script do projeto Intranet).
+  var API = 'https://script.google.com/macros/s/AKfycbxSeOtU1K2libyMKMbsfk3tbBG1b76OlM0L_Q1PQc2dYzXtes0I0pY6K5byGixsQC4d/exec';
+  var CHAVE_SESSAO = 'painelRhSessao';
   var FINAIS = ['Aprovado', 'Negado'];
+
+  var conta = null; // { token, nome, admin }
+  var pedidos = [];
+  var usuarios = [];
+  var abaAtual = 'pendentes';
 
   function $(id) { return document.getElementById(id); }
 
@@ -99,13 +122,18 @@
     return e;
   }
 
-  // Apps Script "Pedidos RH" (pasta pedidos-rh-apps-script do projeto Intranet).
-  var API = 'https://script.google.com/macros/s/AKfycbxSeOtU1K2libyMKMbsfk3tbBG1b76OlM0L_Q1PQc2dYzXtes0I0pY6K5byGixsQC4d/exec';
+  function botao(texto, classe, aoClicar) {
+    var b = el('button', classe, texto);
+    b.type = 'button';
+    b.addEventListener('click', aoClicar);
+    return b;
+  }
 
   // Sem o login do Google (credentials: 'omit'): com contas Google conectadas no Chrome,
   // o app servido pelo Google dava "Não foi possível abrir o arquivo". Texto puro evita
   // a consulta prévia de CORS; o fetch segue o redirecionamento do Google.
   function api(corpo) {
+    if (conta && !corpo.token) corpo.token = conta.token;
     return fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -119,47 +147,96 @@
       if (!r.ok) throw new Error('O servidor não respondeu (código ' + r.status + ').');
       return r.json();
     }).then(function (j) {
-      if (!j.ok) throw new Error(j.erro || 'Erro no servidor.');
+      if (!j.ok) {
+        // Sessão vencida ou conta removida: volta para a entrada.
+        if (/Sessão expirada|acesso foi retirado/.test(j.erro || '')) mostrarEntrada(j.erro);
+        throw new Error(j.erro || 'Erro no servidor.');
+      }
       return j;
     });
   }
 
-  function listar() { return api({ acao: 'listar', senha: senha || $('senha').value }).then(function (j) { return j.pedidos; }); }
-
   function mensagem(erro) { return (erro && erro.message) || String(erro); }
-
   function pendente(p) { return !p['Resposta enviada em'] && FINAIS.indexOf(p['Status']) < 0; }
 
-  try { $('nome').value = localStorage.getItem('painelRhNome') || ''; } catch (e) {}
+  function guardar() {
+    try {
+      if (conta) sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(conta));
+      else sessionStorage.removeItem(CHAVE_SESSAO);
+    } catch (e) {}
+  }
 
-  $('entrar').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var botao = $('botaoEntrar');
-    botao.disabled = true;
-    $('erroEntrar').hidden = true;
-    senha = '';
-    listar().then(function (lista) {
-      senha = $('senha').value;
-      nome = $('nome').value.trim();
-      try { localStorage.setItem('painelRhNome', nome); } catch (e) {}
-      pedidos = lista;
-      $('entrar').hidden = true;
-      $('painel').hidden = false;
-      $('quem').textContent = 'Respondendo como ' + nome;
-      desenhar();
-    }).catch(function (erro) {
-      $('erroEntrar').textContent = mensagem(erro);
-      $('erroEntrar').hidden = false;
-    }).then(function () { botao.disabled = false; });
-  });
-
-  $('sair').addEventListener('click', function () {
-    senha = '';
+  function mostrarEntrada(erro) {
+    conta = null;
+    guardar();
     pedidos = [];
+    usuarios = [];
     $('senha').value = '';
     $('lista').textContent = '';
     $('painel').hidden = true;
+    $('trocar').hidden = true;
     $('entrar').hidden = false;
+    $('erroEntrar').textContent = erro || '';
+    $('erroEntrar').hidden = !erro;
+  }
+
+  function mostrarPainel(aviso) {
+    $('entrar').hidden = true;
+    $('trocar').hidden = true;
+    $('painel').hidden = false;
+    $('quem').textContent = 'Entrou como ' + conta.nome;
+    document.querySelector('[data-aba="usuarios"]').hidden = !conta.admin;
+    atualizar(aviso || '');
+  }
+
+  $('entrar').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var b = $('botaoEntrar');
+    b.disabled = true;
+    $('erroEntrar').hidden = true;
+    conta = null;
+    api({ acao: 'entrar', email: $('email').value, senha: $('senha').value }).then(function (j) {
+      conta = { token: j.token, nome: j.nome, admin: j.admin };
+      $('senha').value = '';
+      if (j.trocar) {
+        $('entrar').hidden = true;
+        $('trocar').hidden = false;
+        $('nova').focus();
+        return;
+      }
+      guardar();
+      mostrarPainel();
+    }).catch(function (erro) {
+      $('erroEntrar').textContent = mensagem(erro);
+      $('erroEntrar').hidden = false;
+    }).then(function () { b.disabled = false; });
+  });
+
+  $('trocar').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var erro = $('erroTrocar');
+    erro.hidden = true;
+    if ($('nova').value !== $('repetir').value) {
+      erro.textContent = 'As duas senhas não são iguais.';
+      erro.hidden = false;
+      return;
+    }
+    var b = $('botaoTrocar');
+    b.disabled = true;
+    api({ acao: 'trocarSenha', nova: $('nova').value }).then(function () {
+      $('nova').value = $('repetir').value = '';
+      guardar();
+      mostrarPainel('Senha criada. Nas próximas vezes, entre com ela.');
+    }).catch(function (e) {
+      erro.textContent = mensagem(e);
+      erro.hidden = false;
+    }).then(function () { b.disabled = false; });
+  });
+
+  $('sair').addEventListener('click', function () {
+    var token = conta && conta.token;
+    mostrarEntrada('');
+    if (token) api({ acao: 'sair', token: token }).catch(function () {});
   });
 
   $('atualizar').addEventListener('click', function () { atualizar(''); });
@@ -167,19 +244,27 @@
   Array.prototype.forEach.call(document.querySelectorAll('.aba'), function (b) {
     b.addEventListener('click', function () {
       abaAtual = b.getAttribute('data-aba');
-      desenhar();
+      $('aviso').hidden = true;
+      if (abaAtual === 'usuarios') atualizar(''); else desenhar();
     });
   });
 
   function atualizar(aviso) {
     $('atualizar').disabled = true;
-    return listar().then(function (lista) {
-      pedidos = lista;
+    var pedido = abaAtual === 'usuarios'
+      ? api({ acao: 'usuarios' }).then(function (j) { usuarios = j.usuarios; })
+      : api({ acao: 'listar' }).then(function (j) { pedidos = j.pedidos; });
+    return pedido.then(function () {
       desenhar();
       $('aviso').textContent = aviso;
       $('aviso').hidden = !aviso;
-    }).catch(function (erro) { alert(mensagem(erro)); })
-      .then(function () { $('atualizar').disabled = false; });
+    }).catch(function (erro) {
+      if (conta) {
+        $('aviso').hidden = true;
+        $('lista').textContent = '';
+        $('lista').appendChild(el('div', 'cartao erro', mensagem(erro)));
+      }
+    }).then(function () { $('atualizar').disabled = false; });
   }
 
   function desenhar() {
@@ -190,6 +275,7 @@
     Array.prototype.forEach.call(botoes, function (b) { b.classList.toggle('ativa', b.getAttribute('data-aba') === abaAtual); });
     var lista = $('lista');
     lista.textContent = '';
+    if (abaAtual === 'usuarios') { desenharUsuarios(lista); return; }
     var mostrar = abaAtual === 'pendentes' ? pend : pedidos;
     if (!mostrar.length) {
       lista.appendChild(el('div', 'cartao vazio', abaAtual === 'pendentes' ? 'Nenhum pedido esperando resposta.' : 'Nenhum pedido ainda.'));
@@ -233,50 +319,134 @@
     var acoes = el('div', 'acoes');
     var area = el('div');
     [['Aprovar', 'aprovar', 'Aprovado'], ['Negar', 'negar', 'Negado'], ['Em análise', 'neutro', 'Em análise']].forEach(function (a) {
-      var b = el('button', a[1], a[0]);
-      b.type = 'button';
-      b.addEventListener('click', function () { confirmar(p, a[2], texto, area); });
-      acoes.appendChild(b);
+      acoes.appendChild(botao(a[0], a[1], function () { confirmarPedido(p, a[2], texto, area); }));
     });
     c.appendChild(acoes);
     c.appendChild(area);
     return c;
   }
 
-  // Confirmação na própria tela: Aprovar e Negar mandam e-mail na hora, sem volta.
-  function confirmar(p, status, texto, area) {
+  // Pergunta na própria tela antes de agir. fazer() devolve a promessa da ação.
+  function confirmar(area, frase, classe, fazer) {
     area.textContent = '';
     var caixa = el('div', 'confirma');
-    var frase = FINAIS.indexOf(status) >= 0
-      ? (status === 'Aprovado' ? 'Aprovar' : 'Negar') + ' o pedido nº ' + p['Nº'] + ' de ' + p['Nome'] + '? O e-mail sai agora para ' + p['E-mail'] + '.'
-      : 'Marcar o pedido nº ' + p['Nº'] + ' como "Em análise"? Não manda e-mail.';
     caixa.appendChild(el('div', '', frase));
     var acoes = el('div', 'acoes');
-    var sim = el('button', status === 'Negado' ? 'negar' : status === 'Aprovado' ? 'aprovar' : 'primario', 'Confirmar');
-    var nao = el('button', 'neutro', 'Cancelar');
-    sim.type = nao.type = 'button';
     var erro = el('div', 'erro');
     erro.hidden = true;
-    nao.addEventListener('click', function () { area.textContent = ''; });
-    sim.addEventListener('click', function () {
+    var sim = botao('Confirmar', classe, function () {
       sim.disabled = nao.disabled = true;
-      api({ acao: 'responder', senha: senha, dados: {
-        linha: p.linha, numero: p['Nº'], status: status, resposta: texto.value, nome: nome
-      } }).then(function (r) {
-        return atualizar(r.enviado ? 'Pedido nº ' + p['Nº'] + ': resposta enviada para ' + p['E-mail'] + '.'
-          : 'Pedido nº ' + p['Nº'] + ' marcado como Em análise.');
-      }).catch(function (e) {
+      fazer().catch(function (e) {
         erro.textContent = mensagem(e);
         erro.hidden = false;
         sim.disabled = nao.disabled = false;
       });
     });
+    var nao = botao('Cancelar', 'neutro', function () { area.textContent = ''; });
     acoes.appendChild(sim);
     acoes.appendChild(nao);
     caixa.appendChild(acoes);
     caixa.appendChild(erro);
     area.appendChild(caixa);
   }
+
+  // Aprovar e Negar mandam e-mail na hora, sem volta.
+  function confirmarPedido(p, status, texto, area) {
+    var frase = FINAIS.indexOf(status) >= 0
+      ? (status === 'Aprovado' ? 'Aprovar' : 'Negar') + ' o pedido nº ' + p['Nº'] + ' de ' + p['Nome'] + '? O e-mail sai agora para ' + p['E-mail'] + '.'
+      : 'Marcar o pedido nº ' + p['Nº'] + ' como "Em análise"? Não manda e-mail.';
+    var classe = status === 'Negado' ? 'negar' : status === 'Aprovado' ? 'aprovar' : 'primario';
+    confirmar(area, frase, classe, function () {
+      return api({ acao: 'responder', dados: { linha: p.linha, numero: p['Nº'], status: status, resposta: texto.value } })
+        .then(function (r) {
+          return atualizar(r.enviado ? 'Pedido nº ' + p['Nº'] + ': resposta enviada para ' + p['E-mail'] + '.'
+            : 'Pedido nº ' + p['Nº'] + ' marcado como Em análise.');
+        });
+    });
+  }
+
+  // Aba do administrador: cadastrar, editar, liberar senha e remover.
+  function desenharUsuarios(lista) {
+    var form = el('form', 'cartao');
+    form.appendChild(el('h2', '', 'Cadastrar ou editar'));
+    form.appendChild(el('p', 'dica', 'Conta nova recebe a senha inicial, que vale 7 dias e precisa ser trocada no primeiro acesso. Para editar, clique em "Editar" numa conta abaixo.'));
+    var campos = {};
+    [['nome', 'Nome', 'text'], ['email', 'E-mail', 'email']].forEach(function (c) {
+      var l = el('label', '', c[1]);
+      var i = el('input');
+      i.type = c[2];
+      i.required = true;
+      i.id = 'u-' + c[0];
+      l.htmlFor = i.id;
+      form.appendChild(l);
+      form.appendChild(i);
+      campos[c[0]] = i;
+    });
+    var marca = el('label', 'marca');
+    var admin = el('input');
+    admin.type = 'checkbox';
+    marca.appendChild(admin);
+    marca.appendChild(document.createTextNode('Administrador (pode cadastrar e remover contas)'));
+    form.appendChild(marca);
+    var acoes = el('div', 'acoes');
+    var salvar = el('button', 'primario', 'Salvar');
+    acoes.appendChild(salvar);
+    acoes.appendChild(botao('Limpar', 'neutro', function () { form.reset(); campos.email.readOnly = false; }));
+    form.appendChild(acoes);
+    var erro = el('div', 'erro');
+    erro.hidden = true;
+    form.appendChild(erro);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      salvar.disabled = true;
+      erro.hidden = true;
+      api({ acao: 'salvarUsuario', dados: { nome: campos.nome.value, email: campos.email.value, admin: admin.checked } })
+        .then(function (r) {
+          return atualizar(r.criado ? 'Conta criada para ' + campos.email.value.trim() + '. Passe a senha inicial para a pessoa.'
+            : 'Conta de ' + campos.email.value.trim() + ' atualizada.');
+        })
+        .catch(function (e) { erro.textContent = mensagem(e); erro.hidden = false; })
+        .then(function () { salvar.disabled = false; });
+    });
+    lista.appendChild(form);
+
+    usuarios.forEach(function (u) {
+      var c = el('div', 'cartao usuario');
+      var h = el('h2', '', u.nome || u.email);
+      if (u.admin) h.appendChild(el('span', 'chip admin', 'Administrador'));
+      h.appendChild(u.trocar ? el('span', 'chip', 'Aguardando primeiro acesso' + (u.validade ? ' (até ' + u.validade + ')' : ''))
+        : el('span', 'chip ativo', 'Ativo'));
+      c.appendChild(h);
+      c.appendChild(el('div', 'email', u.email + (u.acesso ? ' · último acesso em ' + u.acesso : ' · nunca entrou')));
+      var area = el('div');
+      var botoes = el('div', 'acoes');
+      botoes.appendChild(botao('Editar', 'neutro', function () {
+        campos.nome.value = u.nome;
+        campos.email.value = u.email;
+        campos.email.readOnly = true;
+        admin.checked = u.admin;
+        campos.nome.focus();
+        form.scrollIntoView({ behavior: 'smooth' });
+      }));
+      botoes.appendChild(botao('Liberar senha', 'neutro', function () {
+        confirmar(area, 'Voltar ' + u.email + ' para a senha inicial? A senha atual deixa de valer, e a pessoa cria outra no próximo acesso.', 'primario', function () {
+          return api({ acao: 'liberarSenha', email: u.email }).then(function () { return atualizar('Senha de ' + u.email + ' liberada. Passe a senha inicial para a pessoa.'); });
+        });
+      }));
+      botoes.appendChild(botao('Remover', 'negar', function () {
+        confirmar(area, 'Remover a conta de ' + u.email + '? A pessoa perde o acesso ao painel na hora.', 'negar', function () {
+          return api({ acao: 'removerUsuario', email: u.email }).then(function () { return atualizar('Conta de ' + u.email + ' removida.'); });
+        });
+      }));
+      c.appendChild(botoes);
+      c.appendChild(area);
+      lista.appendChild(c);
+    });
+  }
+
+  // Volta à sessão desta aba do navegador, se ainda valer (até 6 horas).
+  try { conta = JSON.parse(sessionStorage.getItem(CHAVE_SESSAO) || 'null'); } catch (e) { conta = null; }
+  if (conta && conta.token) mostrarPainel(); else conta = null;
 </script>
 </body>
 </html>
