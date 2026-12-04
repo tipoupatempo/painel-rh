@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel do RH – Pedidos</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 28px; background: #f3f6fa; color: #1d2b3a; font: 15px/1.5 Roboto, Arial, sans-serif; }
+  .caixa { max-width: 980px; margin: 0 auto; }
+  .topo { display: flex; align-items: center; gap: 18px; padding: 22px 24px; border-radius: 20px; color: #fff;
+    background: linear-gradient(120deg, #0e3e6b 0%, #13609f 55%, #1e8cd2 100%); box-shadow: 0 14px 30px rgba(14,62,107,.18); }
+  .topo h1 { margin: 0 0 4px; font-size: 22px; }
+  .topo p { margin: 0; color: rgba(255,255,255,.9); }
+  .cartao { background: #fff; border: 1px solid #e3eaf2; border-radius: 16px; padding: 20px 22px; margin-top: 18px; box-shadow: 0 8px 20px rgba(14,62,107,.06); }
+  label { display: block; font-weight: 600; font-size: 14px; color: #33475b; margin: 12px 0 6px; }
+  input, textarea { width: 100%; padding: 10px 14px; border: 1px solid #d5e1ec; border-radius: 12px; background: #f6f9fc; font: inherit; color: inherit; }
+  input:focus, textarea:focus { outline: 0; background: #fff; border-color: #1e8cd2; box-shadow: 0 0 0 3px rgba(30,140,210,.18); }
+  textarea { min-height: 70px; resize: vertical; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 10px 18px; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .primario { background: #0e3e6b; color: #fff; }
+  .aprovar { background: #1d6b3f; color: #fff; }
+  .negar { background: #a3281b; color: #fff; }
+  .neutro { background: #eaf3fb; color: #0e3e6b; }
+  .erro { color: #a3281b; font-weight: 600; margin-top: 10px; }
+  .ok { color: #1d6b3f; font-weight: 600; margin-top: 10px; }
+  .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+  .barra .espaco { flex: 1; }
+  .aba { background: #fff; color: #0e3e6b; border: 1px solid #d5e1ec; }
+  .aba.ativa { background: #0e3e6b; color: #fff; border-color: #0e3e6b; }
+  .quem { color: #5b6b7c; font-size: 14px; }
+  .pedido h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 18px; color: #0e3e6b; }
+  .chip { font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: #fff4d6; color: #7a5a00; }
+  .chip.Aprovado { background: #e9f7ef; color: #1d6b3f; }
+  .chip.Negado { background: #fdecea; color: #a3281b; }
+  .chip.Em { background: #eaf3fb; color: #13609f; }
+  .dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 18px; margin: 0; }
+  .dados div { min-width: 0; }
+  .dados dt { font-size: 12px; color: #5b6b7c; }
+  .dados dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .confirma { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff8e6; border: 1px solid #f3dca2; }
+  .respondido { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #f6f9fc; border: 1px solid #e3eaf2; white-space: pre-wrap; }
+  .vazio { text-align: center; color: #5b6b7c; }
+  .credito { text-align: center; font-size: 12px; color: #8a97a5; margin-top: 28px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="caixa">
+  <div class="topo">
+    <div>
+      <h1>Painel do RH</h1>
+      <p>Pedidos de férias, banco de horas e falta abonada enviados pela Intranet.</p>
+    </div>
+  </div>
+
+  <form id="entrar" class="cartao" autocomplete="off">
+    <label for="nome">Seu nome (fica registrado em cada resposta)</label>
+    <input id="nome" maxlength="60" required>
+    <label for="senha">Senha do painel</label>
+    <input id="senha" type="password" required>
+    <div class="acoes"><button class="primario" id="botaoEntrar">Entrar</button></div>
+    <div class="erro" id="erroEntrar" hidden></div>
+  </form>
+
+  <div id="painel" hidden>
+    <div class="barra">
+      <button class="aba ativa" data-aba="pendentes" type="button">Pendentes</button>
+      <button class="aba" data-aba="todos" type="button">Todos</button>
+      <span class="espaco"></span>
+      <span class="quem" id="quem"></span>
+      <button class="neutro" id="atualizar" type="button">Atualizar</button>
+      <button class="neutro" id="sair" type="button">Sair</button>
+    </div>
+    <div class="ok" id="aviso" hidden></div>
+    <div id="lista"></div>
+  </div>
+
+  <div class="credito">Desenvolvido por Kaik Gabriel · TI · FUABC / Prefeitura de Santo André</div>
+</div>
+
+<script>
+  var senha = '';
+  var nome = '';
+  var pedidos = [];
+  var abaAtual = 'pendentes';
+  var FINAIS = ['Aprovado', 'Negado'];
+
+  function $(id) { return document.getElementById(id); }
+
+  // Cria um elemento com texto (textContent: o que o funcionário digitou nunca vira HTML).
+  function el(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+
+  // Apps Script "Pedidos RH" (pasta pedidos-rh-apps-script do projeto Intranet).
+  var API = 'https://script.google.com/macros/s/AKfycbxSeOtU1K2libyMKMbsfk3tbBG1b76OlM0L_Q1PQc2dYzXtes0I0pY6K5byGixsQC4d/exec';
+
+  // Sem o login do Google (credentials: 'omit'): com contas Google conectadas no Chrome,
+  // o app servido pelo Google dava "Não foi possível abrir o arquivo". Texto puro evita
+  // a consulta prévia de CORS; o fetch segue o redirecionamento do Google.
+  function api(corpo) {
+    return fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(corpo),
+      credentials: 'omit',
+      redirect: 'follow',
+      cache: 'no-store'
+    }).catch(function () {
+      throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.');
+    }).then(function (r) {
+      if (!r.ok) throw new Error('O servidor não respondeu (código ' + r.status + ').');
+      return r.json();
+    }).then(function (j) {
+      if (!j.ok) throw new Error(j.erro || 'Erro no servidor.');
+      return j;
+    });
+  }
+
+  function listar() { return api({ acao: 'listar', senha: senha || $('senha').value }).then(function (j) { return j.pedidos; }); }
+
+  function mensagem(erro) { return (erro && erro.message) || String(erro); }
+
+  function pendente(p) { return !p['Resposta enviada em'] && FINAIS.indexOf(p['Status']) < 0; }
+
+  try { $('nome').value = localStorage.getItem('painelRhNome') || ''; } catch (e) {}
+
+  $('entrar').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var botao = $('botaoEntrar');
+    botao.disabled = true;
+    $('erroEntrar').hidden = true;
+    senha = '';
+    listar().then(function (lista) {
+      senha = $('senha').value;
+      nome = $('nome').value.trim();
+      try { localStorage.setItem('painelRhNome', nome); } catch (e) {}
+      pedidos = lista;
+      $('entrar').hidden = true;
+      $('painel').hidden = false;
+      $('quem').textContent = 'Respondendo como ' + nome;
+      desenhar();
+    }).catch(function (erro) {
+      $('erroEntrar').textContent = mensagem(erro);
+      $('erroEntrar').hidden = false;
+    }).then(function () { botao.disabled = false; });
+  });
+
+  $('sair').addEventListener('click', function () {
+    senha = '';
+    pedidos = [];
+    $('senha').value = '';
+    $('lista').textContent = '';
+    $('painel').hidden = true;
+    $('entrar').hidden = false;
+  });
+
+  $('atualizar').addEventListener('click', function () { atualizar(''); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.aba'), function (b) {
+    b.addEventListener('click', function () {
+      abaAtual = b.getAttribute('data-aba');
+      desenhar();
+    });
+  });
+
+  function atualizar(aviso) {
+    $('atualizar').disabled = true;
+    return listar().then(function (lista) {
+      pedidos = lista;
+      desenhar();
+      $('aviso').textContent = aviso;
+      $('aviso').hidden = !aviso;
+    }).catch(function (erro) { alert(mensagem(erro)); })
+      .then(function () { $('atualizar').disabled = false; });
+  }
+
+  function desenhar() {
+    var pend = pedidos.filter(pendente);
+    var botoes = document.querySelectorAll('.aba');
+    botoes[0].textContent = 'Pendentes (' + pend.length + ')';
+    botoes[1].textContent = 'Todos (' + pedidos.length + ')';
+    Array.prototype.forEach.call(botoes, function (b) { b.classList.toggle('ativa', b.getAttribute('data-aba') === abaAtual); });
+    var lista = $('lista');
+    lista.textContent = '';
+    var mostrar = abaAtual === 'pendentes' ? pend : pedidos;
+    if (!mostrar.length) {
+      lista.appendChild(el('div', 'cartao vazio', abaAtual === 'pendentes' ? 'Nenhum pedido esperando resposta.' : 'Nenhum pedido ainda.'));
+      return;
+    }
+    mostrar.forEach(function (p) { lista.appendChild(cartao(p)); });
+  }
+
+  function cartao(p) {
+    var c = el('div', 'cartao pedido');
+    var h = el('h2', '', 'Nº ' + p['Nº'] + ' · ' + p['Tipo']);
+    h.appendChild(el('span', 'chip ' + String(p['Status']).split(' ')[0], p['Status'] || 'Pendente'));
+    c.appendChild(h);
+
+    var dl = el('dl', 'dados');
+    ['Nome', 'Matrícula', 'Vínculo', 'Setor', 'E-mail', 'A partir de', 'Até', 'Recebido em', 'Observação'].forEach(function (campo) {
+      if (String(p[campo]).trim() === '') return;
+      var d = el('div');
+      d.appendChild(el('dt', '', campo));
+      d.appendChild(el('dd', '', String(p[campo])));
+      dl.appendChild(d);
+    });
+    c.appendChild(dl);
+
+    if (p['Resposta enviada em']) {
+      var feito = 'Resposta enviada em ' + p['Resposta enviada em'] + (p['Respondido por'] ? ' por ' + p['Respondido por'] : '') + '.';
+      if (p['Resposta do RH']) feito += '\n' + p['Resposta do RH'];
+      c.appendChild(el('div', 'respondido', feito));
+      return c;
+    }
+
+    var rotulo = el('label', '', 'Resposta ao funcionário (opcional; vai no e-mail)');
+    var texto = el('textarea');
+    texto.maxLength = 2000;
+    texto.value = p['Resposta do RH'] || '';
+    texto.id = 'resposta' + p['Nº'];
+    rotulo.htmlFor = texto.id;
+    c.appendChild(rotulo);
+    c.appendChild(texto);
+
+    var acoes = el('div', 'acoes');
+    var area = el('div');
+    [['Aprovar', 'aprovar', 'Aprovado'], ['Negar', 'negar', 'Negado'], ['Em análise', 'neutro', 'Em análise']].forEach(function (a) {
+      var b = el('button', a[1], a[0]);
+      b.type = 'button';
+      b.addEventListener('click', function () { confirmar(p, a[2], texto, area); });
+      acoes.appendChild(b);
+    });
+    c.appendChild(acoes);
+    c.appendChild(area);
+    return c;
+  }
+
+  // Confirmação na própria tela: Aprovar e Negar mandam e-mail na hora, sem volta.
+  function confirmar(p, status, texto, area) {
+    area.textContent = '';
+    var caixa = el('div', 'confirma');
+    var frase = FINAIS.indexOf(status) >= 0
+      ? (status === 'Aprovado' ? 'Aprovar' : 'Negar') + ' o pedido nº ' + p['Nº'] + ' de ' + p['Nome'] + '? O e-mail sai agora para ' + p['E-mail'] + '.'
+      : 'Marcar o pedido nº ' + p['Nº'] + ' como "Em análise"? Não manda e-mail.';
+    caixa.appendChild(el('div', '', frase));
+    var acoes = el('div', 'acoes');
+    var sim = el('button', status === 'Negado' ? 'negar' : status === 'Aprovado' ? 'aprovar' : 'primario', 'Confirmar');
+    var nao = el('button', 'neutro', 'Cancelar');
+    sim.type = nao.type = 'button';
+    var erro = el('div', 'erro');
+    erro.hidden = true;
+    nao.addEventListener('click', function () { area.textContent = ''; });
+    sim.addEventListener('click', function () {
+      sim.disabled = nao.disabled = true;
+      api({ acao: 'responder', senha: senha, dados: {
+        linha: p.linha, numero: p['Nº'], status: status, resposta: texto.value, nome: nome
+      } }).then(function (r) {
+        return atualizar(r.enviado ? 'Pedido nº ' + p['Nº'] + ': resposta enviada para ' + p['E-mail'] + '.'
+          : 'Pedido nº ' + p['Nº'] + ' marcado como Em análise.');
+      }).catch(function (e) {
+        erro.textContent = mensagem(e);
+        erro.hidden = false;
+        sim.disabled = nao.disabled = false;
+      });
+    });
+    acoes.appendChild(sim);
+    acoes.appendChild(nao);
+    caixa.appendChild(acoes);
+    caixa.appendChild(erro);
+    area.appendChild(caixa);
+  }
+</script>
+</body>
+</html>
