@@ -59,7 +59,7 @@
   <div class="topo">
     <div>
       <h1>Painel do RH</h1>
-      <p>Pedidos de férias e banco de horas enviados pela Intranet.</p>
+      <p>Pedidos de férias, banco de horas e troca de horário enviados pela Intranet.</p>
     </div>
   </div>
 
@@ -291,7 +291,7 @@
     c.appendChild(h);
 
     var dl = el('dl', 'dados');
-    ['Nome', 'Matrícula', 'Vínculo', 'Setor', 'E-mail', 'A partir de', 'Até', 'Recebido em', 'Observação'].forEach(function (campo) {
+    ['Nome', 'Matrícula', 'Vínculo', 'Setor', 'E-mail', 'Horário atual', 'Novo horário', 'A partir de', 'Até', 'Recebido em', 'Observação'].forEach(function (campo) {
       if (String(p[campo]).trim() === '') return;
       var d = el('div');
       d.appendChild(el('dt', '', campo));
