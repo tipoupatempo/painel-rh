@@ -1,6 +1,6 @@
 # Painel do RH – Poupatempo da Saúde
 
-Tela em que o RH do Poupatempo da Saúde (Santo André) vê e responde os pedidos de férias e banco de horas que os funcionários da FUABC enviam pela Intranet.
+Tela em que o RH do Poupatempo da Saúde (Santo André) vê e responde os pedidos de férias, banco de horas e troca de horário que os funcionários da FUABC enviam pela Intranet.
 
 - Endereço: https://tipoupatempo.github.io/painel-rh/
 - Na Intranet, a tela aparece dentro da página "Painel do RH" (plugin Advanced iFrame).
